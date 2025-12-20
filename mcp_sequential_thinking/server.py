@@ -12,12 +12,14 @@ try:
     from .storage import ThoughtStorage
     from .analysis import ThoughtAnalyzer
     from .logging_conf import configure_logging
+    from .bullet_summary import BulletSummaryGenerator
 except ImportError:
     # When run directly
     from mcp_sequential_thinking.models import ThoughtData, ThoughtStage
     from mcp_sequential_thinking.storage import ThoughtStorage
     from mcp_sequential_thinking.analysis import ThoughtAnalyzer
     from mcp_sequential_thinking.logging_conf import configure_logging
+    from mcp_sequential_thinking.bullet_summary import BulletSummaryGenerator
 
 logger = configure_logging("sequential-thinking.server")
 
@@ -26,6 +28,7 @@ mcp = FastMCP("sequential-thinking")
 
 storage_dir = os.environ.get("MCP_STORAGE_DIR", None)
 storage = ThoughtStorage(storage_dir)
+bullet_generator = BulletSummaryGenerator()
 
 @mcp.tool()
 def process_thought(thought: str, thought_number: int, total_thoughts: int,
@@ -82,6 +85,25 @@ def process_thought(thought: str, thought_number: int, total_thoughts: int,
 
         # Analyze the thought
         analysis = ThoughtAnalyzer.analyze_thought(thought_data, all_thoughts)
+        
+        # Generate bullet summary if appropriate
+        if bullet_generator.should_show_summary(thought_number, total_thoughts):
+            # Get recent thoughts for summary (last 3)
+            recent_thoughts = all_thoughts[-3:] if len(all_thoughts) >= 3 else all_thoughts
+            bullet_summary = bullet_generator.generate_progress_summary(recent_thoughts)
+            
+            # Add bullet summary to analysis
+            analysis["bullet_summary"] = bullet_summary["summary_text"]
+            analysis["progress_percentage"] = bullet_summary["progress_percentage"]
+            analysis["thought_summaries"] = bullet_summary["thought_summaries"]
+            
+            # Log the summary to console (visible in server logs)
+            logger.info(f"\n{bullet_summary['summary_text']}")
+        else:
+            # Still add progress percentage
+            progress = (thought_number / total_thoughts * 100) if total_thoughts > 0 else 0
+            analysis["progress_percentage"] = progress
+            analysis["direction"] = bullet_generator.determine_direction(thought_data)
 
         # Log success
         logger.info(f"Successfully processed thought #{thought_number}")
@@ -116,8 +138,16 @@ def generate_summary() -> dict:
         # Get all thoughts
         all_thoughts = storage.get_all_thoughts()
 
-        # Generate summary
-        return ThoughtAnalyzer.generate_summary(all_thoughts)
+        # Generate standard summary
+        standard_summary = ThoughtAnalyzer.generate_summary(all_thoughts)
+        
+        # Add bullet point summary
+        if all_thoughts:
+            bullet_summary = bullet_generator.generate_progress_summary(all_thoughts)
+            standard_summary["bullet_summary"] = bullet_summary["summary_text"]
+            standard_summary["progress_visualization"] = bullet_summary
+        
+        return standard_summary
     except json.JSONDecodeError as e:
         logger.error(f"JSON parsing error: {e}")
         return {

@@ -46,7 +46,6 @@ mcp-sequential-thinking/
 │   ├── storage.py      # Thread-safe persistence layer
 │   ├── storage_utils.py # Shared utilities for storage operations
 │   ├── analysis.py     # Thought analysis and pattern detection
-│   ├── testing.py      # Test utilities and helper functions
 │   ├── utils.py        # Common utilities and helper functions
 │   ├── logging_conf.py # Centralized logging configuration
 │   └── __init__.py     # Package initialization
@@ -103,7 +102,31 @@ mcp-sequential-thinking/
 
 ## Claude Desktop Integration
 
-Add to your Claude Desktop configuration (`%APPDATA%\Claude\claude_desktop_config.json` on Windows):
+Add to your Claude Desktop configuration:
+- **Linux**: `~/.config/Claude/claude_desktop_config.json`
+- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+
+### Option 1: Using the virtual environment (recommended for Linux/macOS)
+
+If you have set up the project with `uv venv && uv pip install -e .`, point directly to the venv Python interpreter. This avoids dependency resolution issues (e.g., on systems with Python 3.14+):
+
+```json
+{
+  "mcpServers": {
+    "sequential-thinking": {
+      "command": "/path/to/mcp-sequential-thinking/.venv/bin/python",
+      "args": [
+        "-m",
+        "mcp_sequential_thinking.server"
+      ],
+      "cwd": "/path/to/mcp-sequential-thinking"
+    }
+  }
+}
+```
+
+### Option 2: Using uv run
 
 ```json
 {
@@ -111,17 +134,20 @@ Add to your Claude Desktop configuration (`%APPDATA%\Claude\claude_desktop_confi
     "sequential-thinking": {
       "command": "uv",
       "args": [
-        "--directory",
-        "C:\\path\\to\\your\\mcp-sequential-thinking\\run_server.py",
         "run",
-        "server.py"
-        ]
-      }
+        "--directory",
+        "/path/to/mcp-sequential-thinking",
+        "-m",
+        "mcp_sequential_thinking.server"
+      ]
     }
   }
+}
 ```
 
-Alternatively, if you've installed the package with `pip install -e .`, you can use:
+### Option 3: Using the installed entry point
+
+If you've installed the package globally with `pip install -e .`:
 
 ```json
 {
@@ -133,7 +159,7 @@ Alternatively, if you've installed the package with `pip install -e .`, you can 
 }
 ```
 
-You can also run it directly using uvx and skipping the installation step:
+### Option 4: Using uvx (no local install needed)
 
 ```json
 {
@@ -152,13 +178,155 @@ You can also run it directly using uvx and skipping the installation step:
 }
 ```
 
+## Editor & IDE Integration
+
+### Cursor
+
+Add to your Cursor MCP configuration at `.cursor/mcp.json` in your project root (or globally at `~/.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "sequential-thinking": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "/path/to/mcp-sequential-thinking",
+        "-m",
+        "mcp_sequential_thinking.server"
+      ]
+    }
+  }
+}
+```
+
+### VS Code (Copilot MCP)
+
+VS Code supports MCP servers since version 1.99+. Add to `.vscode/mcp.json` in your workspace or to your user `settings.json`:
+
+```json
+{
+  "servers": {
+    "sequential-thinking": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "/path/to/mcp-sequential-thinking",
+        "-m",
+        "mcp_sequential_thinking.server"
+      ]
+    }
+  }
+}
+```
+
+> **Note:** Enable MCP support in VS Code via `"chat.mcp.enabled": true` in your settings.
+
+### Zed
+
+Add to your Zed settings (`~/.config/zed/settings.json`):
+
+```json
+{
+  "context_servers": {
+    "sequential-thinking": {
+      "command": {
+        "path": "uv",
+        "args": [
+          "run",
+          "--directory",
+          "/path/to/mcp-sequential-thinking",
+          "-m",
+          "mcp_sequential_thinking.server"
+        ]
+      }
+    }
+  }
+}
+```
+
+### Claude Code (CLI)
+
+Add the server using the CLI:
+
+```bash
+claude mcp add sequential-thinking -- uv run --directory /path/to/mcp-sequential-thinking -m mcp_sequential_thinking.server
+```
+
+Or manually create/edit `.mcp.json` in your project root:
+
+```json
+{
+  "mcpServers": {
+    "sequential-thinking": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "/path/to/mcp-sequential-thinking",
+        "-m",
+        "mcp_sequential_thinking.server"
+      ]
+    }
+  }
+}
+```
+
+### Windsurf
+
+Add to your Windsurf MCP configuration at `~/.codeium/windsurf/mcp_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "sequential-thinking": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "/path/to/mcp-sequential-thinking",
+        "-m",
+        "mcp_sequential_thinking.server"
+      ]
+    }
+  }
+}
+```
+
+### Gemini CLI
+
+Add to your Gemini CLI settings at `~/.gemini/settings.json`:
+
+```json
+{
+  "mcpServers": {
+    "sequential-thinking": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/arben-adm/mcp-sequential-thinking",
+        "--with",
+        "portalocker",
+        "mcp-sequential-thinking"
+      ],
+      "env": {}
+    }
+  }
+}
+```
+
+> **Tip:** All editor configurations above use `uv run` or `uvx`. You can also point directly to the venv Python interpreter (see [Claude Desktop Option 1](#option-1-using-the-virtual-environment-recommended-for-linuxmacos)) or use `uvx` (see [Option 4](#option-4-using-uvx-no-local-install-needed)) if you prefer not to clone the repository.
+
 # How It Works
 
 The server maintains a history of thoughts and processes them through a structured workflow. Each thought is validated using Pydantic models, categorized into thinking stages, and stored with relevant metadata in a thread-safe storage system. The server automatically handles data persistence, backup creation, and provides tools for analyzing relationships between thoughts.
 
 ## Usage Guide
 
-The Sequential Thinking server exposes three main tools:
+The Sequential Thinking server exposes five main tools:
 
 ### 1. `process_thought`
 
@@ -227,6 +395,28 @@ Generates a summary of your entire thinking process.
 ### 3. `clear_history`
 
 Resets the thinking process by clearing all recorded thoughts.
+
+### 4. `export_session`
+
+Exports the current thinking session to a JSON file for sharing or backup.
+
+**Parameters:**
+
+- `file_path` (string): Path to the output JSON file (parent directories are created automatically)
+
+**Example:**
+
+```python
+export_session(file_path="/home/user/exports/my-analysis.json")
+```
+
+### 5. `import_session`
+
+Imports a previously exported thinking session from a JSON file.
+
+**Parameters:**
+
+- `file_path` (string): Path to the JSON file to import
 
 ## Practical Applications
 

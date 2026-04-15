@@ -1,6 +1,6 @@
 [project]
 name = "sequential-thinking"
-version = "0.3.0"
+version = "0.5.0"
 description = "A Sequential Thinking MCP Server for advanced problem solving"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -11,8 +11,10 @@ authors = [
 ]
 dependencies = [
    "mcp[cli]>=1.2.0",
+   "pydantic>=2.0.0",
    "rich>=13.7.0",
    "pyyaml>=6.0",
+   "portalocker",
 ]
 
 [project.scripts]
@@ -35,7 +37,6 @@ vis = [
 web = [
     "fastapi>=0.100.0",
     "uvicorn>=0.20.0",
-    "pydantic>=2.0.0",
 ]
 
 all = [
